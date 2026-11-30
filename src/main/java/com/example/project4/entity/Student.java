@@ -4,31 +4,43 @@ import com.example.project4.enums.StudentStatus;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
-import lombok.EqualsAndHashCode;
-import lombok.Getter;
-import lombok.Setter;
-import lombok.ToString;
+import lombok.*;
+
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-// POJO(Plain Old Java Object) class representing a Student entity in the database
-@Entity
-// In JPA/Hibernate, @Table is optional. By default, Hibernate derives a table name from the entity name by using some naming statergy and map it. Note that with Spring Boot, the default naming strategy (CamelCaseToUnderscoresNamingStrategy) converts camelCase to snake_case. So a class EmployeeDetails(this is pascal case or also called as upper camel case) maps to the table employee_details. @Table lets you explicitly specify it.
-// schema = "class_of_2025" tells Hibernate which database schema the table lives in. A schema is a namespace inside a database that groups tables (and other objects) together. uk_ means unique key, i.e. unique constraint. The uniqueConstraints attribute allows you to define one or more unique constraints on the table. Each unique constraint is represented by a @UniqueConstraint annotation, which specifies the name of the constraint and the column(s) that should be unique. In this case, we have two unique constraints: one for the uk_social_security_number column and another for the combination of first_name and last_name columns.
+/* POJO(Plain Old Java Object) class representing a Student entity in the database.
+   An entity (@Entity) is not a Spring bean at all. Spring doesn't create or manage it; Hibernate/JPA does. That's why you never @Autowired an entity. You create it with new Student() or get it from the repository.
+   here StudentEntity is not a bean name. They're two different things:
+   @Entity(name = "StudentEntity") is the JPA entity name. It's only used inside JPQL/HQL queries (select s from StudentEntity s). Spring's container doesn't know about it.
+   Bean name belongs to Spring stereotypes like @Component, @Service, @Repository, @Controller and @Bean
+   JPQL must now use the entity name, not the class name --> @Query("select s from StudentEntity s where s.name = :name")
+   Requirements for an @Entity class
+   1) It must have a no-arg constructor (public or protected). When Hibernate loads a row from the database, it doesn't know your constructor parameters. It does roughly calls noargs constructor using the reflection: Student s = Student.class.getDeclaredConstructor().newInstance(); then sets fields one by one: s.id = 1, s.name = "Swasthik", ... So it first creates an empty object, then fills in the fields using reflection. Without a no-arg constructor, it has no way to create the object. Why protected is enough: Hibernate uses reflection, so it can access non-public constructors. Making it protected stops other developers from creating half-empty objects in your own code.
+   2) It can't be final (Hibernate needs to proxy it). // https://docs.google.com/presentation/d/1EYE5dLzw8GdKca4Ue_5rp9g2QzNF40kzOjXDvUHG33s/edit?slide=id.h2fdea901fbd45b5e_19_65#slide=id.h2fdea901fbd45b5e_19_65
+   3) It must have an @Id field.*/
+@Entity(name = "StudentEntity")
+/* In JPA/Hibernate, @Table is optional. By default, Hibernate derives a table name from the entity name by using some naming statergy and map it. Note that with Spring Boot, the default naming strategy (CamelCaseToUnderscoresNamingStrategy) converts camelCase to snake_case. So a class EmployeeDetails(this is pascal case or also called as upper camel case) maps to the table employee_details. @Table lets you explicitly specify it.
+   schema = "class_of_2025" tells Hibernate which database schema the table lives in. A schema is a namespace inside a database that groups tables (and other objects) together. uk_ means unique key, i.e. unique constraint. The uniqueConstraints attribute allows you to define one or more unique constraints on the table. Each unique constraint is represented by a @UniqueConstraint annotation, which specifies the name of the constraint and the column(s) that should be unique. In this case, we have two unique constraints: one for the uk_social_security_number column and another for the combination of first_name and last_name columns.
+   The schema must already exist. class_of_2025 has to be created in PostgreSQL first. Hibernate's ddl-auto creates tables but usually does not create the schema. */
 @Table(name = "students", schema = "class_of_2025", uniqueConstraints = {@UniqueConstraint(name = "uk_students_ssn", columnNames = {"student_social_security_number"}), @UniqueConstraint(name = "uk_students_full_name", columnNames = {"student_first_name", "student_last_name", "student_date_of_birth"})}, indexes = {@Index(name = "idx_students_last_name", columnList = "student_last_name")})
+@NoArgsConstructor
 @Getter
 @Setter
 @ToString
+@EqualsAndHashCode
 public class Student implements Serializable
 {
     private static final long serialVersionUID = 1L;
 
     @Id
     @Column(name = "student_id") // Maps the id field to the student_id column in the students table, The @Column annotation is used to specify the mapping between the entity field and the database column. It allows you to customize the column name, data type, constraints, and other properties.
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "student_seq")
+    @SequenceGenerator(name = "student_seq", sequenceName = "student_sequence", initialValue = 1, allocationSize = 50) // The @SequenceGenerator annotation is used to define a sequence generator for generating unique values for the primary key. It specifies the name of the generator, the name of the database sequence, and the allocation size (the number of values to be preallocated). In this case, we are using a sequence named student_sequence with an allocation size of 1.
     private Long id; // Unique identifier for the student
 
-    @Column(name = "student_first_name") // In @Table Composite unique constraint (the combination must be unique, not each column alone) is there.
+    @Column(name = "student_first_name", nullable = false) // In @Table Composite unique constraint (the combination must be unique, not each column alone) is there.
     @NotBlank(message = "First name is mandatory")
     private String firstName;
 
