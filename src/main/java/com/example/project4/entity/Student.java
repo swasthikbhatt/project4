@@ -1,11 +1,17 @@
 package com.example.project4.entity;
 
+import com.example.project4.audit.Auditable;
+import com.example.project4.convertor.GenderConvertor;
+import com.example.project4.enums.Gender;
 import com.example.project4.enums.StudentStatus;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import lombok.*;
-
+import lombok.experimental.Accessors;
+import org.hibernate.validator.constraints.Length;
+import org.hibernate.validator.constraints.Range;
+import org.hibernate.validator.constraints.URL;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,48 +29,134 @@ import java.time.LocalDate;
 @Entity(name = "StudentEntity")
 /* In JPA/Hibernate, @Table is optional. By default, Hibernate derives a table name from the entity name by using some naming statergy and map it. Note that with Spring Boot, the default naming strategy (CamelCaseToUnderscoresNamingStrategy) converts camelCase to snake_case. So a class EmployeeDetails(this is pascal case or also called as upper camel case) maps to the table employee_details. @Table lets you explicitly specify it.
    schema = "class_of_2025" tells Hibernate which database schema the table lives in. A schema is a namespace inside a database that groups tables (and other objects) together. uk_ means unique key, i.e. unique constraint. The uniqueConstraints attribute allows you to define one or more unique constraints on the table. Each unique constraint is represented by a @UniqueConstraint annotation, which specifies the name of the constraint and the column(s) that should be unique. In this case, we have two unique constraints: one for the uk_social_security_number column and another for the combination of first_name and last_name columns.
-   The schema must already exist. class_of_2025 has to be created in PostgreSQL first. Hibernate's ddl-auto creates tables but usually does not create the schema. */
-@Table(name = "students", schema = "class_of_2025", uniqueConstraints = {@UniqueConstraint(name = "uk_students_ssn", columnNames = {"student_social_security_number"}), @UniqueConstraint(name = "uk_students_full_name", columnNames = {"student_first_name", "student_last_name", "student_date_of_birth"})}, indexes = {@Index(name = "idx_students_last_name", columnList = "student_last_name")})
+   The schema must already exist. class_of_2025 has to be created in PostgreSQL first. Hibernate's ddl-auto creates tables but usually does not create the schema.
+   How to name constraints?
+   Type	    Pattern	                    Example
+   Primary  key	pk_<table>	            pk_student
+   Unique	uk_<table>_<col1>_<col2>	uk_student_email_course
+   Foreign  key	fk_<table>_<col>	    fk_student_course
+   Index	idx_<table>_<col1>_<col2>	idx_student_email
+   uk_students_info_student_first_name_student_last_name_student_date_of_birth is 75 characters. Postgres silently truncates identifiers to 63, so the real constraint becomes uk_students_info_student_first_name_student_last_name_student_d.
+   */
+@Table(name = "students_info", schema = "class_of_2025", uniqueConstraints = {@UniqueConstraint(name = "uk_students_info_student_social_security_number", columnNames = {"student_social_security_number"}), @UniqueConstraint(name = "uk_students_info_student_first_name_last_name_date_of_birth", columnNames = {"student_first_name", "student_last_name", "student_date_of_birth"})}, indexes = {@Index(name = "idx_students_info_student_last_name", columnList = "student_last_name")})
 @NoArgsConstructor
+@AllArgsConstructor
+/* toBuilder = true
+Now suppose you already have an object: Parent parent = Parent.builder().id(1L).parentName("John").build();
+
+You want to create another object using the existing values but change only the name.
+With toBuilder = true:
+Parent updatedParent = parent.toBuilder()
+        .parentName("David")
+        .build();
+The new object will contain:
+- id = 1
+- parentName = David
+Other existing values are copied into the new builder unless you change them.
+ */
+@SuperBuilder(toBuilder = true)
+// Without @Accessors(chain = true) : Parent parent = new Parent(); parent.setParentName("John"); parent.setRelationship("Father"); Each setter is called separately.
+// With @Accessors(chain = true) : Parent parent = new Parent().setParentName("John").setRelationship("Father"); Each setter returns the object itself, allowing you to chain multiple setter calls together in a single statement.
+@Accessors(chain = true) // @Accessors(chain = true) It is a Lombok annotation that allows you to chain setter methods when assigning values to an object.
 @Getter
 @Setter
 @ToString
-@EqualsAndHashCode
-public class Student implements Serializable
+@EqualsAndHashCode(callSuper = false)
+/* Student object
+   ├── Student's own fields   (id, firstName, email, ...)
+   └── Parent's fields        (createdBy, createdAt, ...)
+   When Lombok writes equals() for Student, it has to decide: should I also check the parent's part? callSuper is that decision.
+   the two choices:
+   callSuper = false: "Compare only Student's own fields. Ignore the parent's part."
+   callSuper = true: "First ask the parent whether they are equal. Then compare Student's own fields."*/
+public class Student extends Auditable implements Serializable
 {
     private static final long serialVersionUID = 1L;
 
     @Id
-    @Column(name = "student_id") // Maps the id field to the student_id column in the students table, The @Column annotation is used to specify the mapping between the entity field and the database column. It allows you to customize the column name, data type, constraints, and other properties.
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "student_seq")
-    @SequenceGenerator(name = "student_seq", sequenceName = "student_sequence", initialValue = 1, allocationSize = 50) // The @SequenceGenerator annotation is used to define a sequence generator for generating unique values for the primary key. It specifies the name of the generator, the name of the database sequence, and the allocation size (the number of values to be preallocated). In this case, we are using a sequence named student_sequence with an allocation size of 1.
+    @SequenceGenerator(name = "student_seq", sequenceName = "student_sequence", schema = "project4_sequences", initialValue = 1, allocationSize = 50) // The @SequenceGenerator annotation is used to define a sequence generator for generating unique values for the primary key. It specifies the name of the generator, the name of the database sequence, and the allocation size (the number of values to be preallocated). In this case, we are using a sequence named student_sequence with an allocation size of 1.
+    @Column(name = "student_id") // Maps the id field to the student_id column in the students table, The @Column annotation is used to specify the mapping between the entity field and the database column. It allows you to customize the column name, data type, constraints, and other properties.
     private Long id; // Unique identifier for the student
 
-    @Column(name = "student_first_name", nullable = false) // In @Table Composite unique constraint (the combination must be unique, not each column alone) is there.
     @NotBlank(message = "First name is mandatory")
+    @Size(min = 2, max = 50, message = "First name must be 2-50 characters")
+    @Column(name = "student_first_name", nullable = false) // In @Table Composite unique constraint (the combination must be unique, not each column alone) is there.
     private String firstName;
 
     @Column(name = "student_last_name") // In @Table Composite unique constraint (the combination must be unique, not each column alone) is there.
     private String lastName;
 
+    /* @Past / @PastOrPresent They validate that a date or time value is before now (@Past) or before or equal to now (@PastOrPresent). The "now" is taken from the server's clock when validation runs.
+       Why it is used For fields that logically can't be in the future:
+       date of birth
+       joining date, registration date
+       transaction date, invoice date
+       "last login" or "created at" timestamps
+       Without it, a user could send "dob": "2090-01-01" and your API would happily store it.
+       Value	    @Past	    @PastOrPresent
+       Yesterday	valid	    valid
+       Today	    invalid	    valid
+       Tomorrow	    invalid	    invalid
+       null	        valid	    valid
+       */
+    @NotNull
+    @Past(message = "Date of birth must be in the past") // Backend validation: Date of birth validation for the student, Date of birth must be in the past
     @Column(name = "student_date_of_birth") // Date of birth of the student
     private LocalDate student_date_of_birth;
 
-    @Column(name = "student_age")
+    /* Why length=1 Because the converter changes what goes into the database. Java sees the enum Gender, but the column holds a single-character code:
+       Java value	    Stored in DB
+       Gender.MALE	    M
+       Gender.FEMALE	F
+       Gender.OTHER	    O
+       null	            NULL
+       No @Enumerated(EnumType.ORDINAL) : stores the ordinal (0, 1, 2) as an integer, which breaks if you reorder the enum.
+       No @Enumerated(EnumType.STRING): stores the full name (MALE), which needs varchar(6) or more.*/
+    @NotNull(message = "Gender cannot be null")
+    @Convert(converter = GenderConvertor.class)
+    @Column(name = "student_gender", nullable = false, length = 1)
+    private Gender gender;
+
+    /* Instant: a single point on the universal timeline (UTC). It has no time zone attached, so it means the same moment for everyone.
+       LocalDateTime: a date and time on a wall clock, with no zone. "2026-12-01 10:30" could be 10:30 in Bengaluru or 10:30 in London, and the value alone doesn't say which.
+       Here is why that matters. Suppose your server runs in Bengaluru (UTC+5:30) and you later move it to a cloud server in UTC:
+       Stored           value	                Meaning
+       Instant          2026-12-01T05:00:00Z	Always the same moment. Display it in any zone: 10:30 in Bengaluru, 05:00 in London.
+       LocalDateTime    2026-12-01T10:30	    Ambiguous. After moving servers, old and new rows silently mean different moments.
+       Rule of thumb
+       "When did this happen" (created, updated, logged in): use Instant.
+       "A date or time as people write it, not tied to a moment" (a class starts at 09:00, a store opens at 10:00): use LocalDateTime or LocalTime.
+       Only a date: use LocalDate.
+     */
+    @NotNull
+    @PastOrPresent(message = "Admission date cannot be in the future")
+    @Column(name = "student_admission_date")
+    private LocalDate admissionDate; // Hibernate creates a Postgres date column. Avoid java.util.Date and Calendar, which are old and confusing.
+
+    @NotNull(message = "Graduation date is required")
+    @Future(message = "Expected graduation must be in the future")
+    @Column(name = "student_expected_graduation_date")
+    private LocalDate expectedGraduationDate;
+
+    @FutureOrPresent(message = "Fee due date cannot be in the past")
+    @Column(name = "student_fee_due_date")
+    private LocalDate feeDueDate;
+
     @Min(value = 6, message = "Minimum age must be greater than or equal to 6") // Backend validation: Minimum age validation for the student
     @Max(value = 100, message = "Maximum age must be less than or equal to 100") // Backend validation: Maximum age validation for the student
+    @Column(name = "student_age")
     private int age;
 
-    @Column(name = "student_roll_number", unique = true, columnDefinition = "int check (student_roll_number > 0)") // Unique roll number for the student
     @Positive(message = "Roll number must be greater than 0") // Backend validation: Roll number validation for the student, Roll number should be positive and greater than 0
+    @Column(name = "student_roll_number", unique = true, columnDefinition = "int check (student_roll_number > 0)") // Unique roll number for the student
     private int rollNumber;
 
-    @Column(name = "student_email", unique = true)
     @NotBlank(message = "Email cannot be blank")
     @Email(message = "Email should be valid")
+    @Column(name = "student_email", unique = true)
     private String email;
 
-    @Column(name = "student_social_security_number", nullable = false, length = 9) // Social Security Number, which is sensitive information and should be handled carefully, We can use @Column(unique = true) but we did not use it as we have mentioned it in @Table annotation i.e. uniqueConstraints = @UniqueConstraint(columnNames = {"email"})
     // @Column(length = 9) --> @Column(length = 9) tells Hibernate the maximum column length should be 9 characters when generating the database schema. If you don't specify length = 9, Hibernate uses the default column length of 255 for a String field when generating the schema.
     @Size(min = 9, max = 9, message = "SSN must contain exactly 9 characters") // @Size(min = 9, max = 9) validates that a field contains exactly 9 characters. It checks the length of the value, not what those characters are. Validation happens before the data is stored in the database, but there is one important thing: simply writing @Size, @Pattern, or @NotBlank in your Entity does not automatically execute validation. You must trigger validation using @Valid. @Size(min = 9, max = 9) on the SSN is redundant. Your @Pattern (^[A-Za-z]{3}[0-9]{6}$) already forces exactly 9 characters, so you can delete @Size.
     @Pattern(regexp = "^[A-Za-z]{3}[0-9]{6}$", message = "SSN must contain 3 alphabets followed by 6 digits") // ^ means Start of input and $ means End of input
@@ -72,38 +164,88 @@ public class Student implements Serializable
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @Column(name = "student_social_security_number", nullable = false, length = 9) // Social Security Number, which is sensitive information and should be handled carefully, We can use @Column(unique = true) but we did not use it as we have mentioned it in @Table annotation i.e. uniqueConstraints = @UniqueConstraint(columnNames = {"email"})
     private String ssnNumber;
 
-    @Column(name = "student_total_marks_in_all_subjects")
     @PositiveOrZero(message = "Total marks in all subjects should be positive or zero") // Backend validation: Total marks in all subjects should be positive or zero
+    @Column(name = "student_total_marks_in_all_subjects")
     private int totalMarksInAllSubjects;
 
-    @Column(name = "student_college_portal_password", nullable = false) // Password for the college portal, which is sensitive information and should be handled carefully
     @ToString.Exclude // Exclude the collegePortalPassword field from the generated toString() method to avoid exposing sensitive information
     @EqualsAndHashCode.Exclude // Exclude it from equals/hashCode if you use Lombok's @Data: add @EqualsAndHashCode.Exclude.
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @Column(name = "student_college_portal_password", nullable = false) // Password for the college portal, which is sensitive information and should be handled carefully
     private String collegePortalPassword;
 
     @Column(name = "student_bio", columnDefinition = "text") // columnDefinition lets you write the exact SQL column type and options yourself, instead of letting Hibernate choose them. Hibernate pastes your text directly into the CREATE TABLE statement. Without it, a String becomes varchar(255). With it, you get text. It is database-specific. jsonb works in PostgreSQL but fails in MySQL. If you switch databases, these strings can break, so your entity is less portable.
     private String studentBio; // Bio of the student, which can be a large text field, so we use columnDefinition = "text" to specify that it should be stored as a TEXT type in the database.
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "student_status", nullable = false, length = 20)
     @NotNull(message = "Status is mandatory")
+    @Column(name = "student_status", nullable = false, length = 20)
     private StudentStatus status = StudentStatus.ACTIVE;   // default value in Java
 
     @Enumerated(EnumType.ORDINAL)
-    @Column(name = "student_status_ordinal", nullable = false)
     @NotNull(message = "Status is mandatory")
+    @Column(name = "student_status_ordinal", nullable = false)
     private StudentStatus statusOrdinal = StudentStatus.ACTIVE;   // default value in Java
 
     @Column(name = "student_status", columnDefinition = "varchar(20) default 'ACTIVE'")
     private String culturalActivitiesStatus; // Status of the student in cultural activities, default value is 'ACTIVE'
 
-    @Column(name = "student_school_fees", precision = 10, scale = 2, columnDefinition = "numeric(10,2)") // Here precision = 10, scale = 2 and columnDefinition = "numeric(10,2) both are same no need to define both, if u define both then columnDefinition = "numeric(10,2) will take precedence over precision and scale.
+    @DecimalMin("0.00")
     @PositiveOrZero(message = "School fees cannot be negative")
     @Digits(integer = 8, fraction = 2, message = "Fees must have at most 8 digits before and 2 after the decimal point")
+    @Column(name = "student_school_fees", precision = 10, scale = 2, columnDefinition = "numeric(10,2)") // Here precision = 10, scale = 2 and columnDefinition = "numeric(10,2) both are same no need to define both, if u define both then columnDefinition = "numeric(10,2) will take precedence over precision and scale.
     private BigDecimal schoolFees;
+
+    // Here along with @AssertTrue, we also use @NotNull to ensure that the consent field is not null. This is because the Bean Validation spec states that most constraints, including @AssertTrue, treat null as "nothing to validate" and let it pass. By adding @NotNull, we enforce that the consent field must be provided and must be true.
+    @NotNull(message = "Consent for blood donation is mandatory") // why not null again Because the Bean Validation spec says most constraints, including @AssertTrue, treat null as "nothing to validate" and let it pass. // @AssertTrue private Boolean consent; --> optional field, but if sent it must be true. @NotNull @AssertTrue private Boolean consent; mandatory and must be true
+    @AssertTrue(message = "Consent for blood donation must be true") // @AssertTrue is not a column constraint. If you let Hibernate generate the schema, it won't add a CHECK (consent = true) in PostgreSQL. If someone inserts a row directly via SQL, false goes in fine.
+    @Column(name = "student_consent_for_blood_donation", nullable = false) // Consent for blood donation, must be true
+    private Boolean consentForBloodDonation; // Consent for blood donation, must be true
+
+    /* @Length vs @Size
+       For Strings, they behave the same: both check that the length is within min and max.
+       @Length(min = 3, max = 50)   // Hibernate-specific
+       @Size(min = 3, max = 50)     // standard Jakarta
+     */
+    @NotBlank(message = "Major project title cannot be blank")
+    @Length(min = 3, max = 100, message = "Major project title must be 3-100 characters")
+    @Column(name = "student_major_project_title", length = 100) // Major project title of the student, which can be a large text field, so we use columnDefinition = "text" to specify that it should be stored as a TEXT type in the database.
+    private String majorProjectTitle;
+
+    /* @Range vs @Min + @Max
+       @Range(min = 1, max = 5)     // Hibernate-specific
+       @Min(1) @Max(5)              // standard Jakarta
+       Same result for numbers: the value must be between 1 and 5, inclusive.
+       Differences: @Range is a single annotation with a single message. With @Min + @Max you can give separate messages ("Too low" / "Too high"):
+     */
+    @Range(min = 1, max = 5, message = "Rating from teachers must be between 1 and 5")
+    @Column(name = "student_rating_from_teachers")
+    private Integer ratingFromTeachers;
+
+    @URL(message = "Invalid student portfolio link")
+    @Column(name = "student_portfolio_link") // Portfolio link of the student, which should be a valid URL
+    private String studentPortfolioLink;
+
+    @URL(protocol = "https", message = "Only https URLs allowed for resume link")
+    @Column(name = "student_resume_link")
+    private String resumeLink;
+
+    /* Order of events for a POST request
+       Jackson reads the JSON and sets the fields (admissionDate, expectedGraduationDate, ...).
+       @Valid triggers the validator.
+       The validator checks the field annotations (@NotNull, @Future, ...).
+       It also finds isGraduationAfterAdmission(), because the name starts with is and takes no arguments, so it counts as a property. It calls the method and checks that the result is true.
+       If the result is false, the validator creates an error: field graduationAfterAdmission, message "Graduation date must be after admission date".
+       If any validation fails, Spring throws MethodArgumentNotValidException and returns 400. Your controller body never runs.*/
+    @AssertTrue(message = "Graduation date must be after admission date")
+    public boolean isGraduationAfterAdmission()
+    {
+        if (admissionDate == null || expectedGraduationDate == null) return true;
+        return expectedGraduationDate.isAfter(admissionDate);
+    }
 }
 
 /*

@@ -1,7 +1,8 @@
-package com.example.project4.service;
+package com.example.project4.service.impl;
 
 import com.example.project4.entity.Student;
 import com.example.project4.repository.StudentRepository;
+import com.example.project4.service.StudentService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
