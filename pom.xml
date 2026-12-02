@@ -28,6 +28,7 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
+		<maven.compiler.release>${java.version}</maven.compiler.release>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -77,6 +78,13 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+			<!-- Java compiler plugin: Purpose: It compiles your Java source code (.java) into bytecode (.class). It uses your configuration: <properties><java.version>25</java.version><maven.compiler.release>${java.version}</maven.compiler.release></properties>-->
+			<!-- This tells the compiler to target Java 25. What if you remove this plugin? Your project can still compile! Why? Because Maven has a default lifecycle that binds the compile phase to a compiler plugin. Also, Spring Boot's parent POM already manages the Maven Compiler Plugin. However, explicitly declaring the plugin lets you control its version and configuration. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>3.14.1</version>
 			</plugin>
 		</plugins>
 	</build>

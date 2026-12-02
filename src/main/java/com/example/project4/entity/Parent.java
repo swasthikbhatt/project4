@@ -7,6 +7,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
+import org.hibernate.envers.AuditTable;
 import org.hibernate.envers.Audited;
 import org.hibernate.envers.AuditOverride;
 import org.hibernate.envers.NotAudited;
@@ -15,8 +16,9 @@ import java.io.Serializable;
 
 @Audited(withModifiedFlag = true) // → Tracks Parent entity changes.
 @AuditOverride(forClass = Auditable.class, isAudited = true) // → Includes inherited fields from Auditable class.
+@AuditTable(value = "parents_info_history_audit", schema = "parents_audit_history_schema") // → Specifies the audit table name and schema for Parent entity.
 @Entity(name = "ParentEntity")
-@Table(name = "parents_info", schema = "parent_schema")
+@Table(name = "parents_info", schema = "parents_of_2025")
 @NoArgsConstructor
 @AllArgsConstructor
 // @Builder: Your @Builder won't include the fields inherited from Auditable. If you want the builder to include createdBy, createdAt, updatedBy and updatedAt, use @SuperBuilder on both classes.
