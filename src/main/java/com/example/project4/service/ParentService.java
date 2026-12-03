@@ -5,6 +5,6 @@ import org.springframework.data.history.Revisions;
 
 public interface ParentService
 {
-    Parent saveParent(Parent parent);
+    Parent createParent(Parent parent);
     Revisions<Integer, Parent> getParentHistory(Long parentId);
 }

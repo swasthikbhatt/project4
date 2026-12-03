@@ -21,7 +21,7 @@ public class StudentController
         this.studentService = studentService;
     }
 
-    @PutMapping("/createStudent") // Here Received studnet in JSON format in request body and converted to Student object using Jackson library
+    @PostMapping("/createStudent") // Here Received studnet in JSON format in request body and converted to Student object using Jackson library
     public ResponseEntity<Student> createStudent(@Valid @RequestBody Student student)
     {
         Student createdStudent = studentService.createStudent(student);

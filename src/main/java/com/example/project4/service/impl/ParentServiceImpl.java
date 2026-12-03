@@ -15,11 +15,17 @@ public class ParentServiceImpl implements ParentService
     private final ParentRepository parentRepository;
 
     @Override
-    public Parent saveParent(Parent parent)
+    public Parent createParent(Parent parent)
     {
         return parentRepository.save(parent);
     }
 
+    /**
+     * Retrieves the revision history of a Parent entity by its ID. Means find all audits or history of a perticular row in the Parent table.
+     *
+     * @param parentId The ID of the Parent entity.
+     * @return A Revisions object containing the revision history of the Parent entity.
+     */
     @Override
     public Revisions<Integer, Parent> getParentHistory(Long parentId)
     {

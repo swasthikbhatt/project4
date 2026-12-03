@@ -12,6 +12,7 @@ import lombok.experimental.Accessors;
 import org.hibernate.validator.constraints.Length;
 import org.hibernate.validator.constraints.Range;
 import org.hibernate.validator.constraints.URL;
+
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -99,6 +100,27 @@ public class Student extends Auditable implements Serializable
        Today	    invalid	    valid
        Tomorrow	    invalid	    invalid
        null	        valid	    valid
+
+       @NotNull is a Bean Validation annotation (Java layer). But Hibernate also reads it when it generates the table, so you get NOT NULL in the DB without writing nullable = false.
+       When you use spring.jpa.hibernate.ddl-auto=create, create-drop or update, Hibernate builds the DDL from your entity. If Hibernate Validator is on the classpath (it comes with spring-boot-starter-validation), Hibernate applies some validation constraints to the DDL. The setting that controls this is hibernate.validator.apply_to_ddl, and it is true by default.
+       Annotation	            Effect on DDL
+       @NotNull	                NOT NULL
+       @Size(max = 50)	        varchar(50)
+       @Length(max = 50)	    varchar(50)
+       @Min / @Max	            check constraint (some versions or DBs)
+       @Past, @Email, @Pattern	Not applied. These stay Java-only
+
+       That's why @Past didn't add anything to your table, but @NotNull did.
+       How to stop it
+       Add this to application.properties:spring.jpa.properties.hibernate.validator.apply_to_ddl=false
+       Now @NotNull stays Java-only, and the column is nullable unless you write nullable = false.
+
+       What I'd recommend instead
+       Keep the default and be explicit, so the intent is clear to anyone reading the entity:
+       @NotNull
+       @Past(message = "Date of birth must be in the past")
+       @Column(name = "student_date_of_birth", nullable = false)
+       private LocalDate student_date_of_birth;
        */
     @NotNull
     @Past(message = "Date of birth must be in the past") // Backend validation: Date of birth validation for the student, Date of birth must be in the past
@@ -148,10 +170,13 @@ public class Student extends Auditable implements Serializable
     @Column(name = "student_age")
     private int age;
 
+    // In PostgreSQL you can add many NULLs to a unique column, not just one. Your table has a plain UNIQUE (student_roll_number), and Postgres treats each NULL as a different, unknown value, so two NULLs never count as duplicates.
+    @NotNull(message = "Roll number is required")
     @Positive(message = "Roll number must be greater than 0") // Backend validation: Roll number validation for the student, Roll number should be positive and greater than 0
     @Column(name = "student_roll_number", unique = true, columnDefinition = "int check (student_roll_number > 0)") // Unique roll number for the student
     private int rollNumber;
 
+    // @NotBlank means "not null, and not empty or only spaces", so it includes the null check. Hibernate reads it when generating the DDL and adds NOT NULL, even though you didn't write nullable = false.
     @NotBlank(message = "Email cannot be blank")
     @Email(message = "Email should be valid")
     @Column(name = "student_email", unique = true)
@@ -171,10 +196,17 @@ public class Student extends Auditable implements Serializable
     @Column(name = "student_total_marks_in_all_subjects")
     private int totalMarksInAllSubjects;
 
+    /*
+        Password	    Stored length
+        8 characters	48
+        20 characters	64
+        100 characters	172
+     */
+    // @Convert(converter = EncryptedStringConverter.class)
     @ToString.Exclude // Exclude the collegePortalPassword field from the generated toString() method to avoid exposing sensitive information
     @EqualsAndHashCode.Exclude // Exclude it from equals/hashCode if you use Lombok's @Data: add @EqualsAndHashCode.Exclude.
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    @Column(name = "student_college_portal_password", nullable = false) // Password for the college portal, which is sensitive information and should be handled carefully
+    @Column(name = "student_college_portal_password", nullable = false)//, length = 512) // Password for the college portal, which is sensitive information and should be handled carefully
     private String collegePortalPassword;
 
     @Column(name = "student_bio", columnDefinition = "text") // columnDefinition lets you write the exact SQL column type and options yourself, instead of letting Hibernate choose them. Hibernate pastes your text directly into the CREATE TABLE statement. Without it, a String becomes varchar(255). With it, you get text. It is database-specific. jsonb works in PostgreSQL but fails in MySQL. If you switch databases, these strings can break, so your entity is less portable.
@@ -190,9 +222,13 @@ public class Student extends Auditable implements Serializable
     @Column(name = "student_status_ordinal", nullable = false)
     private StudentStatus statusOrdinal = StudentStatus.ACTIVE;   // default value in Java
 
-    @Column(name = "student_status", columnDefinition = "varchar(20) default 'ACTIVE'")
-    private String culturalActivitiesStatus; // Status of the student in cultural activities, default value is 'ACTIVE'
+    @Column(name = "student_cultural_activities_status", columnDefinition = "varchar(20) default 'ACTIVE'")
+    private String culturalActivitiesStatus = "ACTIVE"; // Status of the student in cultural activities, default value is 'ACTIVE'
 
+    /* precision = 10 is the total number of digits, before and after the decimal point.
+       scale = 2 is the number of digits after the decimal point.
+       integer = 8 in @Digits is the number of digits before the decimal point only.
+       fraction	@Digits (Java validation)	max digits after the decimal point*/
     @DecimalMin("0.00")
     @PositiveOrZero(message = "School fees cannot be negative")
     @Digits(integer = 8, fraction = 2, message = "Fees must have at most 8 digits before and 2 after the decimal point")
@@ -226,11 +262,13 @@ public class Student extends Auditable implements Serializable
     private Integer ratingFromTeachers;
 
     @URL(message = "Invalid student portfolio link")
-    @Column(name = "student_portfolio_link") // Portfolio link of the student, which should be a valid URL
+    @Size(max = 2048, message = "Portfolio link must be at most 255 characters")
+    @Column(name = "student_portfolio_link", length = 2048) // Portfolio link of the student, which should be a valid URL
     private String studentPortfolioLink;
 
     @URL(protocol = "https", message = "Only https URLs allowed for resume link")
-    @Column(name = "student_resume_link")
+    @Size(max = 2048, message = "Resume link must be at most 2048 characters")
+    @Column(name = "student_resume_link", length = 2048)
     private String resumeLink;
 
     /* Order of events for a POST request
