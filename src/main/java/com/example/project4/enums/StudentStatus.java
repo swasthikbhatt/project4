@@ -4,5 +4,8 @@ public enum StudentStatus
 {
     ACTIVE,
     INACTIVE,
-    GRADUATED
+    GRADUATED,
+    SUSPENDED,
+    EXPELLED,
+    ON_LEAVE
 }

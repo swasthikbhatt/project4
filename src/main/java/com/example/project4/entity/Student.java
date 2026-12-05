@@ -4,6 +4,8 @@ import com.example.project4.audit.Auditable;
 import com.example.project4.convertor.GenderConvertor;
 import com.example.project4.enums.Gender;
 import com.example.project4.enums.StudentStatus;
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
@@ -61,7 +63,7 @@ Other existing values are copied into the new builder unless you change them.
 @Accessors(chain = true) // @Accessors(chain = true) It is a Lombok annotation that allows you to chain setter methods when assigning values to an object.
 @Getter
 @Setter
-@ToString
+@ToString(callSuper = true) // callSuper = true makes Lombok include the superclass's toString() output in the child's. Without it, Lombok prints only the fields declared in Parent itself.
 @EqualsAndHashCode(callSuper = false)
 /* Student object
    ├── Student's own fields   (id, firstName, email, ...)
@@ -82,9 +84,15 @@ public class Student extends Auditable implements Serializable
 
     @NotBlank(message = "First name is mandatory")
     @Size(min = 2, max = 50, message = "First name must be 2-50 characters")
+    // @JsonProperty("first_name") (Both input and output) means while accepting the JSON request body, it will look for the property first_name and map it to the firstName field in the Student class. Similarly, when sending a JSON response, it will convert the firstName field back to first_name in the JSON output.
+    // JsonAlias("FIRST_NAME", "FirstName") (Only input) means while accepting the JSON request body, it will look for the property FIRST_NAME or FirstName and map it to the firstName field in the Student class. It allows you to accept multiple possible names for the same field during deserialization.
+    @JsonProperty("first_name") // Maps the firstName field to the first_name property in JSON. It allows you to customize the property name used during serialization and deserialization.
+    @JsonAlias({"FIRST_NAME", "FirstName"}) // Accepts multiple possible names for the same field during deserialization. It allows you to specify alternative names that can be used in the JSON input to map to the same field in the Java class.
     @Column(name = "student_first_name", nullable = false) // In @Table Composite unique constraint (the combination must be unique, not each column alone) is there.
     private String firstName;
 
+    @JsonProperty("last_name") // Maps the lastName field to the last_name property in JSON.
+    @JsonAlias({"LAST_NAME", "LastName"}) // Accepts multiple possible names for the same field during deserialization.
     @Column(name = "student_last_name") // In @Table Composite unique constraint (the combination must be unique, not each column alone) is there.
     private String lastName;
 
@@ -121,9 +129,23 @@ public class Student extends Auditable implements Serializable
        @Past(message = "Date of birth must be in the past")
        @Column(name = "student_date_of_birth", nullable = false)
        private LocalDate student_date_of_birth;
+
+       What does Shape.STRING mean?
+       JSON supports different value types:
+       What does Shape.STRING mean?
+       JSON supports different value types:
+       Shape	JSON example
+       STRING	"2002-05-18"
+       NUMBER	20020518
+       BOOLEAN	true
+       ARRAY	[2002, 5, 18]
+       OBJECT	{"year": 2002}
        */
     @NotNull
     @Past(message = "Date of birth must be in the past") // Backend validation: Date of birth validation for the student, Date of birth must be in the past
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    @JsonProperty("date_of_birth")
+    @JsonAlias({"DATE_OF_BIRTH", "DateOfBirth"})
     @Column(name = "student_date_of_birth") // Date of birth of the student
     private LocalDate student_date_of_birth;
 
@@ -137,6 +159,8 @@ public class Student extends Auditable implements Serializable
        No @Enumerated(EnumType.STRING): stores the full name (MALE), which needs varchar(6) or more.*/
     @NotNull(message = "Gender cannot be null")
     @Convert(converter = GenderConvertor.class)
+    @JsonProperty("gender")
+    @JsonAlias({"GENDER", "Gender"})
     @Column(name = "student_gender", nullable = false, length = 1)
     private Gender gender;
 
@@ -153,32 +177,45 @@ public class Student extends Auditable implements Serializable
      */
     @NotNull
     @PastOrPresent(message = "Admission date cannot be in the future")
+    @JsonProperty("admission_date")
+    @JsonAlias({"ADMISSION_DATE", "AdmissionDate"})
     @Column(name = "student_admission_date")
     private LocalDate admissionDate; // Hibernate creates a Postgres date column. Avoid java.util.Date and Calendar, which are old and confusing.
 
     @NotNull(message = "Graduation date is required")
     @Future(message = "Expected graduation must be in the future")
+    @JsonProperty("expected_graduation_date")
+    @JsonAlias({"EXPECTED_GRADUATION_DATE", "ExpectedGraduationDate"})
     @Column(name = "student_expected_graduation_date")
     private LocalDate expectedGraduationDate;
 
     @FutureOrPresent(message = "Fee due date cannot be in the past")
+    @JsonProperty("fee_due_date")
+    @JsonAlias({"FEE_DUE_DATE", "FeeDueDate"})
     @Column(name = "student_fee_due_date")
     private LocalDate feeDueDate;
 
+    @NotNull
     @Min(value = 6, message = "Minimum age must be greater than or equal to 6") // Backend validation: Minimum age validation for the student
     @Max(value = 100, message = "Maximum age must be less than or equal to 100") // Backend validation: Maximum age validation for the student
-    @Column(name = "student_age")
+    @JsonProperty("age")
+    @JsonAlias({"AGE", "Age"})
+    @Column(name = "student_age", nullable = false) // Age of the student,
     private int age;
 
     // In PostgreSQL you can add many NULLs to a unique column, not just one. Your table has a plain UNIQUE (student_roll_number), and Postgres treats each NULL as a different, unknown value, so two NULLs never count as duplicates.
     @NotNull(message = "Roll number is required")
     @Positive(message = "Roll number must be greater than 0") // Backend validation: Roll number validation for the student, Roll number should be positive and greater than 0
+    @JsonProperty("roll_number")
+    @JsonAlias({"ROLL_NUMBER", "RollNumber"})
     @Column(name = "student_roll_number", unique = true, columnDefinition = "int check (student_roll_number > 0)") // Unique roll number for the student
     private int rollNumber;
 
     // @NotBlank means "not null, and not empty or only spaces", so it includes the null check. Hibernate reads it when generating the DDL and adds NOT NULL, even though you didn't write nullable = false.
     @NotBlank(message = "Email cannot be blank")
     @Email(message = "Email should be valid")
+    @JsonProperty("email")
+    @JsonAlias({"EMAIL", "Email"})
     @Column(name = "student_email", unique = true)
     private String email;
 
@@ -188,11 +225,14 @@ public class Student extends Auditable implements Serializable
     @NotBlank(message = "SSN cannot be blank")
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @JsonProperty(value = "ssn_number", access = JsonProperty.Access.WRITE_ONLY) // access = JsonProperty.Access.WRITE_ONLY means the field is only used for deserialization (reading from JSON input) and will not be included in the serialized JSON output. It prevents exposing sensitive information like SSN in API responses.
+    @JsonAlias({"SSN_NUMBER", "SsnNumber"})
     @Column(name = "student_social_security_number", nullable = false, length = 9) // Social Security Number, which is sensitive information and should be handled carefully, We can use @Column(unique = true) but we did not use it as we have mentioned it in @Table annotation i.e. uniqueConstraints = @UniqueConstraint(columnNames = {"email"})
     private String ssnNumber;
 
     @PositiveOrZero(message = "Total marks in all subjects should be positive or zero") // Backend validation: Total marks in all subjects should be positive or zero
+    @JsonProperty("total_marks_in_all_subjects")
+    @JsonAlias({"TOTAL_MARKS_IN_ALL_SUBJECTS", "TotalMarksInAllSubjects"})
     @Column(name = "student_total_marks_in_all_subjects")
     private int totalMarksInAllSubjects;
 
@@ -203,25 +243,35 @@ public class Student extends Auditable implements Serializable
         100 characters	172
      */
     // @Convert(converter = EncryptedStringConverter.class)
+    @NotBlank(message = "College portal password cannot be blank") // Backend validation: College
     @ToString.Exclude // Exclude the collegePortalPassword field from the generated toString() method to avoid exposing sensitive information
     @EqualsAndHashCode.Exclude // Exclude it from equals/hashCode if you use Lombok's @Data: add @EqualsAndHashCode.Exclude.
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @JsonProperty(value = "college_portal_password", access = JsonProperty.Access.WRITE_ONLY)
+    @JsonAlias({"COLLEGE_PORTAL_PASSWORD", "CollegePortalPassword"})
     @Column(name = "student_college_portal_password", nullable = false)//, length = 512) // Password for the college portal, which is sensitive information and should be handled carefully
     private String collegePortalPassword;
 
+    @JsonProperty(value = "bio")
+    @JsonAlias({"BIO", "Bio"})
     @Column(name = "student_bio", columnDefinition = "text") // columnDefinition lets you write the exact SQL column type and options yourself, instead of letting Hibernate choose them. Hibernate pastes your text directly into the CREATE TABLE statement. Without it, a String becomes varchar(255). With it, you get text. It is database-specific. jsonb works in PostgreSQL but fails in MySQL. If you switch databases, these strings can break, so your entity is less portable.
     private String studentBio; // Bio of the student, which can be a large text field, so we use columnDefinition = "text" to specify that it should be stored as a TEXT type in the database.
 
     @Enumerated(EnumType.STRING)
     @NotNull(message = "Status is mandatory")
+    @JsonProperty(value = "status")
+    @JsonAlias({"STATUS", "Status"})
     @Column(name = "student_status", nullable = false, length = 20)
     private StudentStatus status = StudentStatus.ACTIVE;   // default value in Java
 
     @Enumerated(EnumType.ORDINAL)
     @NotNull(message = "Status is mandatory")
+    @JsonProperty(value = "status_ordinal")
+    @JsonAlias({"STATUS_ORDINAL", "StatusOrdinal"})
     @Column(name = "student_status_ordinal", nullable = false)
     private StudentStatus statusOrdinal = StudentStatus.ACTIVE;   // default value in Java
 
+    @JsonProperty(value = "cultural_activities_status")
+    @JsonAlias({"CULTURAL_ACTIVITIES_STATUS", "CulturalActivitiesStatus"})
     @Column(name = "student_cultural_activities_status", columnDefinition = "varchar(20) default 'ACTIVE'")
     private String culturalActivitiesStatus = "ACTIVE"; // Status of the student in cultural activities, default value is 'ACTIVE'
 
@@ -232,12 +282,16 @@ public class Student extends Auditable implements Serializable
     @DecimalMin("0.00")
     @PositiveOrZero(message = "School fees cannot be negative")
     @Digits(integer = 8, fraction = 2, message = "Fees must have at most 8 digits before and 2 after the decimal point")
+    @JsonProperty(value = "school_fees")
+    @JsonAlias({"SCHOOL_FEES", "SchoolFees"})
     @Column(name = "student_school_fees", precision = 10, scale = 2, columnDefinition = "numeric(10,2)") // Here precision = 10, scale = 2 and columnDefinition = "numeric(10,2) both are same no need to define both, if u define both then columnDefinition = "numeric(10,2) will take precedence over precision and scale.
     private BigDecimal schoolFees;
 
     // Here along with @AssertTrue, we also use @NotNull to ensure that the consent field is not null. This is because the Bean Validation spec states that most constraints, including @AssertTrue, treat null as "nothing to validate" and let it pass. By adding @NotNull, we enforce that the consent field must be provided and must be true.
     @NotNull(message = "Consent for blood donation is mandatory") // why not null again Because the Bean Validation spec says most constraints, including @AssertTrue, treat null as "nothing to validate" and let it pass. // @AssertTrue private Boolean consent; --> optional field, but if sent it must be true. @NotNull @AssertTrue private Boolean consent; mandatory and must be true
     @AssertTrue(message = "Consent for blood donation must be true") // @AssertTrue is not a column constraint. If you let Hibernate generate the schema, it won't add a CHECK (consent = true) in PostgreSQL. If someone inserts a row directly via SQL, false goes in fine.
+    @JsonProperty(value = "consent_for_blood_donation")
+    @JsonAlias({"CONSENT_FOR_BLOOD_DONATION", "ConsentForBloodDonation"})
     @Column(name = "student_consent_for_blood_donation", nullable = false) // Consent for blood donation, must be true
     private Boolean consentForBloodDonation; // Consent for blood donation, must be true
 
@@ -248,6 +302,8 @@ public class Student extends Auditable implements Serializable
      */
     @NotBlank(message = "Major project title cannot be blank")
     @Length(min = 3, max = 100, message = "Major project title must be 3-100 characters")
+    @JsonProperty(value = "major_project_title")
+    @JsonAlias({"MAJOR_PROJECT_TITLE", "MajorProjectTitle"})
     @Column(name = "student_major_project_title", length = 100) // Major project title of the student, which can be a large text field, so we use columnDefinition = "text" to specify that it should be stored as a TEXT type in the database.
     private String majorProjectTitle;
 
@@ -258,16 +314,22 @@ public class Student extends Auditable implements Serializable
        Differences: @Range is a single annotation with a single message. With @Min + @Max you can give separate messages ("Too low" / "Too high"):
      */
     @Range(min = 1, max = 5, message = "Rating from teachers must be between 1 and 5")
+    @JsonProperty(value = "rating_from_teachers")
+    @JsonAlias({"RATING_FROM_TEACHERS", "RatingFromTeachers"})
     @Column(name = "student_rating_from_teachers")
     private Integer ratingFromTeachers;
 
     @URL(message = "Invalid student portfolio link")
     @Size(max = 2048, message = "Portfolio link must be at most 255 characters")
+    @JsonProperty(value = "portfolio_link")
+    @JsonAlias({"PORTFOLIO_LINK", "PortfolioLink"})
     @Column(name = "student_portfolio_link", length = 2048) // Portfolio link of the student, which should be a valid URL
-    private String studentPortfolioLink;
+    private String portfolioLink;
 
     @URL(protocol = "https", message = "Only https URLs allowed for resume link")
     @Size(max = 2048, message = "Resume link must be at most 2048 characters")
+    @JsonProperty(value = "resume_link")
+    @JsonAlias({"RESUME_LINK", "ResumeLink"})
     @Column(name = "student_resume_link", length = 2048)
     private String resumeLink;
 
@@ -309,3 +371,31 @@ public class Student extends Auditable implements Serializable
 | student_college_portal_password | No               | Never used for searching                             | No                           |
 +---------------------------------+------------------+------------------------------------------------------+------------------------------+
  */
+
+/*
+{
+  "first_name": "Swasthik",
+  "last_name": "Bhat",
+  "date_of_birth": "2003-03-10",
+  "gender": "MALE",
+  "admission_date": "2026-12-01",
+  "expected_graduation_date": "2029-01-30",
+  "fee_due_date": "2028-01-30",
+  "age": 23,
+  "roll_number": 701,
+  "email": "swasthikbhatt18@gmail.com",
+  "ssn_number": "ABC123456",
+  "total_marks_in_all_subjects": 450,
+  "college_portal_password": "Puttu@123",
+  "bio": "Computer Science student interested in Java, Spring Boot, React and AWS.",
+  "status": "GRADUATED",
+  "status_ordinal": "ON_LEAVE",
+  "cultural_activities_status": "INACTIVE",
+  "school_fees": 45000.00,
+  "consent_for_blood_donation": true,
+  "major_project_title": "Student Management System",
+  "rating_from_teachers": 5,
+  "portfolio_link": "https://example.com/swasthik",
+  "resume_link": "https://example.com/swasthik-resume.pdf"
+}
+*/

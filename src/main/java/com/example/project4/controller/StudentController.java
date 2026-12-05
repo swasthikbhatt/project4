@@ -9,7 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController("restControllerCustomBean")
-@RequestMapping("/wisoconsin-madison")
+@RequestMapping("/wisoconsin-madison/students")
 public class StudentController
 {
     // Make sure this reference is final, so that no one can modify.
@@ -24,9 +24,9 @@ public class StudentController
     @PostMapping("/createStudent") // Here Received studnet in JSON format in request body and converted to Student object using Jackson library
     public ResponseEntity<Student> createStudent(@Valid @RequestBody Student student)
     {
-        Student createdStudent = studentService.createStudent(student);
+        Student studentObj = studentService.createStudent(student);
         return ResponseEntity.status(HttpStatus.CREATED)   // status line: 201
-                .body(createdStudent); // response body
+                .body(studentObj); // response body
     }
 
     @GetMapping("/getStudent")
