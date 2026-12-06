@@ -4,15 +4,15 @@ import com.example.project4.entity.Parent;
 import com.example.project4.service.ParentService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.history.Revisions;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
-@RequestMapping("/wisoconsin-madison/parents")
+@RequestMapping("/wisconsin-madison/parents")
 public class ParentController
 {
     public final ParentService parentService;
@@ -23,11 +23,40 @@ public class ParentController
         this.parentService = parentService;
     }
 
+    // http://localhost:8081/wisconsin-madison/parents/createParent
     @PostMapping("/createParent")
     public ResponseEntity<Parent> createParent(@Valid @RequestBody Parent parent)
     {
         Parent parentObj = parentService.createParent(parent);
         return ResponseEntity.status(HttpStatusCode.valueOf(201))   // status line: 201
                 .body(parentObj); // response body
+    }
+
+    @GetMapping("/getParentByIdUsingPathVariableWay1/{id}")
+    public ResponseEntity<Parent> getParentByIdUsingPathVariableWay1(@PathVariable Long id)
+    {
+        Parent parent = parentService.getParentById(id);
+        return ResponseEntity.status(HttpStatusCode.valueOf(200)).body(parent); // status line: 200
+    }
+
+    @GetMapping("/getParentByIdUsingPathVariableWay2/{parentId}")
+    public ResponseEntity<Parent> getParentByIdUsingPathVariableWay2(@PathVariable("parentId") Long id)
+    {
+        Parent parent = parentService.getParentById(id);
+        return ResponseEntity.ok(parent); // status line: 200
+    }
+
+    @GetMapping("/getAllParents")
+    public ResponseEntity<List<Parent>> getAllParents()
+    {
+        List<Parent> parents = parentService.getAllParents();
+        return ResponseEntity.status(HttpStatusCode.valueOf(200)).body(parents); // status line: 200
+    }
+
+    @GetMapping("/getParentHistory/{parentId}")
+    public ResponseEntity<?> getParentHistory(@PathVariable Long parentId)
+    {
+        Revisions<Integer, Parent> revisions =  parentService.getParentHistory(parentId);
+        return ResponseEntity.ok(revisions);
     }
 }

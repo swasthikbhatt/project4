@@ -1,12 +1,15 @@
 package com.example.project4.service.impl;
 
 import com.example.project4.entity.Parent;
+import com.example.project4.exception.ParentNotFoundException;
 import com.example.project4.repository.ParentRepository;
 import com.example.project4.service.ParentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.history.Revision;
 import org.springframework.data.history.Revisions;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -18,6 +21,18 @@ public class ParentServiceImpl implements ParentService
     public Parent createParent(Parent parent)
     {
         return parentRepository.save(parent);
+    }
+
+    @Override
+    public Parent getParentById(Long id)
+    {
+        return parentRepository.findById(id).orElseThrow(() -> new ParentNotFoundException("Parent not found with ID: " + id));
+    }
+
+    @Override
+    public List<Parent> getAllParents()
+    {
+        return parentRepository.findAll();
     }
 
     /**
@@ -33,11 +48,16 @@ public class ParentServiceImpl implements ParentService
         for (Revision<Integer, Parent> revision : revisions)
         {
             Parent parent = revision.getEntity();
+            System.out.println(parent);
             System.out.println("Revision Number: " + revision.getRequiredRevisionNumber());
             System.out.println("Revision Date: " + revision.getRequiredRevisionInstant()); // revision.getRequiredRevisionInstant() gives you the date and time when that revision was created. Hibernate Envers stores this information in its revision table, which by default is named REVINFO.
+            System.out.println("Parent ID: " + parent.getId());
             System.out.println("Parent Name: " + parent.getParentName());
             System.out.println("Gender: " + parent.getGender());
             System.out.println("Relationship: " + parent.getRelationship());
+            System.out.println("Occupation: " + parent.getOccupationName());
+            System.out.println("Occupation Level: " + parent.getOccupationLevel());
+            System.out.println("Average Salary: " + parent.getOccupationAverageSalaryInMarket());
         }
         return revisions;
     }

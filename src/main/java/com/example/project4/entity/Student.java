@@ -4,6 +4,7 @@ import com.example.project4.audit.Auditable;
 import com.example.project4.convertor.GenderConvertor;
 import com.example.project4.enums.Gender;
 import com.example.project4.enums.StudentStatus;
+import com.example.project4.validation.ValidStudentAge;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -11,6 +12,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import lombok.*;
 import lombok.experimental.Accessors;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.validator.constraints.Length;
 import org.hibernate.validator.constraints.Range;
 import org.hibernate.validator.constraints.URL;
@@ -19,6 +21,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+@ValidStudentAge // Custom validation annotation to validate the age of the student based on their date of birth. It ensures that the age field is consistent with the calculated age from the date of birth.
 /* POJO(Plain Old Java Object) class representing a Student entity in the database.
    An entity (@Entity) is not a Spring bean at all. Spring doesn't create or manage it; Hibernate/JPA does. That's why you never @Autowired an entity. You create it with new Student() or get it from the repository.
    here StudentEntity is not a bean name. They're two different things:
@@ -141,7 +144,7 @@ public class Student extends Auditable implements Serializable
        ARRAY	[2002, 5, 18]
        OBJECT	{"year": 2002}
        */
-    @NotNull
+    @NotNull(message = "Date of birth is required")
     @Past(message = "Date of birth must be in the past") // Backend validation: Date of birth validation for the student, Date of birth must be in the past
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     @JsonProperty("date_of_birth")
@@ -195,7 +198,7 @@ public class Student extends Auditable implements Serializable
     @Column(name = "student_fee_due_date")
     private LocalDate feeDueDate;
 
-    @NotNull
+    @NotNull(message = "Age is required")
     @Min(value = 6, message = "Minimum age must be greater than or equal to 6") // Backend validation: Minimum age validation for the student
     @Max(value = 100, message = "Maximum age must be less than or equal to 100") // Backend validation: Maximum age validation for the student
     @JsonProperty("age")
@@ -272,7 +275,8 @@ public class Student extends Auditable implements Serializable
 
     @JsonProperty(value = "cultural_activities_status")
     @JsonAlias({"CULTURAL_ACTIVITIES_STATUS", "CulturalActivitiesStatus"})
-    @Column(name = "student_cultural_activities_status", columnDefinition = "varchar(20) default 'ACTIVE'")
+    @Column(name = "student_cultural_activities_status", length = 20)
+    @ColumnDefault("'ACTIVE'")
     private String culturalActivitiesStatus = "ACTIVE"; // Status of the student in cultural activities, default value is 'ACTIVE'
 
     /* precision = 10 is the total number of digits, before and after the decimal point.
@@ -374,19 +378,19 @@ public class Student extends Auditable implements Serializable
 
 /*
 {
-  "first_name": "Swasthik",
+  "first_name": "Swathi",
   "last_name": "Bhat",
-  "date_of_birth": "2003-03-10",
-  "gender": "MALE",
+  "date_of_birth": "1998-08-28",
+  "gender": "FEMALE",
   "admission_date": "2026-12-01",
   "expected_graduation_date": "2029-01-30",
   "fee_due_date": "2028-01-30",
-  "age": 23,
-  "roll_number": 701,
-  "email": "swasthikbhatt18@gmail.com",
-  "ssn_number": "ABC123456",
+  "age": 28,
+  "roll_number": 702,
+  "email": "swasthibhatt@gmail.com",
+  "ssn_number": "ABC123123",
   "total_marks_in_all_subjects": 450,
-  "college_portal_password": "Puttu@123",
+  "college_portal_password": "Swathi@123",
   "bio": "Computer Science student interested in Java, Spring Boot, React and AWS.",
   "status": "GRADUATED",
   "status_ordinal": "ON_LEAVE",

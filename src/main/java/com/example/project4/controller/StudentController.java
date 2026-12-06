@@ -8,8 +8,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController("restControllerCustomBean")
-@RequestMapping("/wisoconsin-madison/students")
+@RequestMapping("/wisconsin-madison/students")
 public class StudentController
 {
     // Make sure this reference is final, so that no one can modify.
@@ -21,6 +23,7 @@ public class StudentController
         this.studentService = studentService;
     }
 
+    // http://localhost:8081/wisconsin-madison/students/createStudent
     @PostMapping("/createStudent") // Here Received studnet in JSON format in request body and converted to Student object using Jackson library
     public ResponseEntity<Student> createStudent(@Valid @RequestBody Student student)
     {
@@ -29,16 +32,25 @@ public class StudentController
                 .body(studentObj); // response body
     }
 
-    @GetMapping("/getStudent")
-    public void getStudent()
+    @GetMapping("/getStudentByIdUsingPathVariableWay1/{id}")
+    public ResponseEntity<Student> getStudentByIdUsingPathVariableWay1(@PathVariable Long id)
     {
-        System.out.println("Student retrieved successfully!");
+        Student student = studentService.getStudentById(id);
+        return ResponseEntity.status(HttpStatus.OK).body(student); // status line: 200
+    }
+
+    @GetMapping("/getStudentByIdUsingPathVariableWay2/{studentId}")
+    public ResponseEntity<Student> getStudentByIdUsingPathVariableWay2(@PathVariable("studentId") Long id)
+    {
+        Student student = studentService.getStudentById(id);
+        return ResponseEntity.ok(student); // status line: 200
     }
 
     @GetMapping("/getAllStudents")
-    public void getAllStudents()
+    public ResponseEntity<List<Student>> getAllStudents()
     {
-        System.out.println("All students retrieved successfully!");
+        List<Student> students = studentService.getAllStudents();
+        return ResponseEntity.status(HttpStatus.OK).body(students); // status line: 200
     }
 
     @PutMapping("/updateStudent")
