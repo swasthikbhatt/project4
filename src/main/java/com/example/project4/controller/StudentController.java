@@ -32,6 +32,7 @@ public class StudentController
                 .body(studentObj); // response body
     }
 
+    // http://localhost:8081/wisconsin-madison/students/getStudentByIdUsingPathVariableWay1/1
     @GetMapping("/getStudentByIdUsingPathVariableWay1/{id}")
     public ResponseEntity<Student> getStudentByIdUsingPathVariableWay1(@PathVariable Long id)
     {
@@ -39,6 +40,7 @@ public class StudentController
         return ResponseEntity.status(HttpStatus.OK).body(student); // status line: 200
     }
 
+    // http://localhost:8081/wisconsin-madison/students/getStudentByIdUsingPathVariableWay2/1
     @GetMapping("/getStudentByIdUsingPathVariableWay2/{studentId}")
     public ResponseEntity<Student> getStudentByIdUsingPathVariableWay2(@PathVariable("studentId") Long id)
     {
@@ -46,6 +48,26 @@ public class StudentController
         return ResponseEntity.ok(student); // status line: 200
     }
 
+    // http://localhost:8081/wisconsin-madison/students/getStudentByEmailUsingRequestParamWay1?email=swasthikbhatt18@gmail.com
+    @GetMapping("/getStudentByEmailUsingRequestParamWay1")
+    public ResponseEntity<Student> getStudentByEmailUsingRequestParamWay1(@RequestParam String email)
+    {
+        Student student = studentService.getStudentByEmail(email);
+        return ResponseEntity.ok(student);
+    }
+
+    // http://localhost:8081/wisconsin-madison/students/getStudentByEmailUsingRequestParamWay2?studentEmail=swasthikbhatt18@gmail.com
+    @GetMapping("/getStudentByEmailUsingRequestParamWay2")
+    public ResponseEntity<Student> getStudentByEmailUsingRequestParamWay2(@RequestParam("studentEmail") String email)
+    {
+        Student student = studentService.getStudentByEmail(email);
+        if(student == null)
+            // return ResponseEntity.status(HttpStatus.NOT_FOUND).body(null); // status line: 404
+            return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(student);
+    }
+
+    // http://localhost:8081/wisconsin-madison/students/getAllStudents
     @GetMapping("/getAllStudents")
     public ResponseEntity<List<Student>> getAllStudents()
     {
@@ -53,21 +75,42 @@ public class StudentController
         return ResponseEntity.status(HttpStatus.OK).body(students); // status line: 200
     }
 
-    @PutMapping("/updateStudent")
-    public void updateStudent()
+    /** PUT is generally used to replace an entire resource.
+     *  PATCH is used to partially update an existing resource.
+     *  Feature	                PUT	                                PATCH
+     *  Purpose	                Replace resource	                Partially modify resource
+     *  Request body	        Generally complete representation	Only fields to change
+     *  Unsent fields	        May be cleared/replaced	            Remain unchanged
+     *  HTTP method	            @PutMapping	                        @PatchMapping
+     *  Idempotent	            Yes, by HTTP semantics	            Not necessarily
+     *  Typical use	            Update entire student	            Update email, age, name, etc.
+     *  What does idempotent mean?
+     * An operation is idempotent if performing the same request multiple times has the same intended effect as performing it once.
+     * For example: PUT /students/1
+     * Sending the same complete replacement request five times should leave the resource in the same state.
+     * A PATCH operation that increments age by one each time is not idempotent. However, a PATCH that sets age to 29 can be idempotent.
+     */
+    // http://localhost:8081/wisconsin-madison/students/updateStudent/2
+    @PutMapping("/updateStudent/{id}")
+    public ResponseEntity<Student> updateStudent(@PathVariable Long id, @Valid @RequestBody Student updatedStudent)
     {
-        System.out.println("Student updated successfully!");
+        Student updatedStudentAfterUpdate = studentService.updateStudent(id, updatedStudent);
+        return ResponseEntity.ok(updatedStudentAfterUpdate);
     }
 
-    @PutMapping("/updateStudentPassword")
-    public void updateStudentPassword()
+    // http://localhost:8081/wisconsin-madison/students/updateStudentPassword/1?password=Podamale@123
+    @PatchMapping("/updateStudentPassword/{id}")
+    public ResponseEntity<Student> updateStudentPassword(@PathVariable Long id, @RequestParam String password)
     {
-        System.out.println("Student password updated successfully!");
+        Student updatedStudent = studentService.updateStudentPassword(id, password);
+        return ResponseEntity.ok(updatedStudent);
     }
 
+    // http://localhost:8081/wisconsin-madison/students/deleteStudent?id=1
     @DeleteMapping("/deleteStudent")
-    public void deleteStudent()
+    public ResponseEntity<Void> deleteStudent(@RequestParam Long id)
     {
-        System.out.println("Student deleted successfully!");
+        studentService.deleteStudent(id);
+        return ResponseEntity.ok().build();
     }
 }

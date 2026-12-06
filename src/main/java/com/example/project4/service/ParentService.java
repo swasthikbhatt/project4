@@ -10,4 +10,7 @@ public interface ParentService
     Parent getParentById(Long id);
     List<Parent> getAllParents();
     Revisions<Integer, Parent> getParentHistory(Long parentId);
+    Parent updateParentOccupation(Long id, String occupation);
+    Parent updateParentOccupationAlongWithOccupationLevel(Long id, String occupationName, Integer occupationLevel);
+    void deleteParent(Long id);
 }

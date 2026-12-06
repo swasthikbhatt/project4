@@ -7,5 +7,9 @@ public interface StudentService
 {
     Student createStudent(Student student);
     Student getStudentById(Long id);
+    Student getStudentByEmail(String email);
     List<Student> getAllStudents();
+    Student updateStudent(Long id, Student studentToUpdate);
+    Student updateStudentPassword(Long id, String newPassword);
+    void deleteStudent(Long id);
 }

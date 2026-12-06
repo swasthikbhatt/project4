@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.history.Revision;
 import org.springframework.data.history.Revisions;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -60,5 +61,32 @@ public class ParentServiceImpl implements ParentService
             System.out.println("Average Salary: " + parent.getOccupationAverageSalaryInMarket());
         }
         return revisions;
+    }
+
+    @Override
+    @Transactional
+    public Parent updateParentOccupation(Long id, String occupation)
+    {
+        Parent existingParent = parentRepository.findById(id).orElseThrow(() -> new ParentNotFoundException("Parent not found with ID: " + id));
+        existingParent.setOccupationName(occupation);
+        return parentRepository.save(existingParent);
+    }
+
+    @Override
+    @Transactional
+    public Parent updateParentOccupationAlongWithOccupationLevel(Long id, String occupationName, Integer occupationLevel)
+    {
+        Parent existingParent = parentRepository.findById(id).orElseThrow(() -> new ParentNotFoundException("Parent not found with ID: " + id));
+        existingParent.setOccupationName(occupationName);
+        existingParent.setOccupationLevel(occupationLevel);
+        return parentRepository.save(existingParent);
+    }
+
+    @Override
+    @Transactional
+    public void  deleteParent(Long id)
+    {
+        if (!parentRepository.existsById(id)) throw new ParentNotFoundException("Parent not found with ID: " + id);
+        parentRepository.deleteById(id);
     }
 }

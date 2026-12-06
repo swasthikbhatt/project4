@@ -32,6 +32,7 @@ public class ParentController
                 .body(parentObj); // response body
     }
 
+    // http://localhost:8081/wisconsin-madison/parents/getParentByIdUsingPathVariableWay1/1
     @GetMapping("/getParentByIdUsingPathVariableWay1/{id}")
     public ResponseEntity<Parent> getParentByIdUsingPathVariableWay1(@PathVariable Long id)
     {
@@ -39,6 +40,7 @@ public class ParentController
         return ResponseEntity.status(HttpStatusCode.valueOf(200)).body(parent); // status line: 200
     }
 
+    // http://localhost:8081/wisconsin-madison/parents/getParentByIdUsingPathVariableWay2/1
     @GetMapping("/getParentByIdUsingPathVariableWay2/{parentId}")
     public ResponseEntity<Parent> getParentByIdUsingPathVariableWay2(@PathVariable("parentId") Long id)
     {
@@ -46,6 +48,7 @@ public class ParentController
         return ResponseEntity.ok(parent); // status line: 200
     }
 
+    // http://localhost:8081/wisconsin-madison/parents/getAllParents
     @GetMapping("/getAllParents")
     public ResponseEntity<List<Parent>> getAllParents()
     {
@@ -53,10 +56,35 @@ public class ParentController
         return ResponseEntity.status(HttpStatusCode.valueOf(200)).body(parents); // status line: 200
     }
 
+    // http://localhost:8081/wisconsin-madison/parents/getParentHistory/1
     @GetMapping("/getParentHistory/{parentId}")
     public ResponseEntity<?> getParentHistory(@PathVariable Long parentId)
     {
         Revisions<Integer, Parent> revisions =  parentService.getParentHistory(parentId);
         return ResponseEntity.ok(revisions);
+    }
+
+    // http://localhost:8081/wisconsin-madison/parents/updateParentOccupation/1?occupation=Engineer
+    @PatchMapping("/updateParentOccupation/{id}")
+    public ResponseEntity<Parent> updateParentOccupation(@PathVariable Long id, @RequestParam String occupation)
+    {
+        Parent updatedParentAfterUpdate = parentService.updateParentOccupation(id, occupation);
+        return ResponseEntity.ok(updatedParentAfterUpdate);
+    }
+
+    // http://localhost:8081/wisconsin-madison/parents/updateParentOccupationAlongWithOccupationLevel/1?occupationName=Engineer&occupationLevel=5
+    @PatchMapping("/updateParentOccupationAlongWithOccupationLevel/{parentId}")
+    public ResponseEntity<Parent> updateParentOccupationAlongWithOccupationLevel(@PathVariable("parentId") Long id, @RequestParam String occupationName, @RequestParam Integer occupationLevel)
+    {
+        Parent updatedParent = parentService.updateParentOccupationAlongWithOccupationLevel(id, occupationName, occupationLevel);
+        return ResponseEntity.ok(updatedParent);
+    }
+
+    // http://localhost:8081/wisconsin-madison/parents/deleteParent?id=7
+    @DeleteMapping("/deleteParent")
+    public ResponseEntity<Void> deleteParent(@RequestParam Long id)
+    {
+        parentService.deleteParent(id);
+        return ResponseEntity.ok().build();
     }
 }
