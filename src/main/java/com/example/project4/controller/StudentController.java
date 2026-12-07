@@ -1,5 +1,7 @@
 package com.example.project4.controller;
 
+import com.example.project4.dto.StudentRequestDTO;
+import com.example.project4.dto.StudentResponseDTO;
 import com.example.project4.entity.Student;
 import com.example.project4.service.StudentService;
 import jakarta.validation.Valid;
@@ -53,6 +55,7 @@ public class StudentController
     public ResponseEntity<Student> getStudentByEmailUsingRequestParamWay1(@RequestParam String email)
     {
         Student student = studentService.getStudentByEmail(email);
+        if (student == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(student);
     }
 
@@ -111,6 +114,30 @@ public class StudentController
     public ResponseEntity<Void> deleteStudent(@RequestParam Long id)
     {
         studentService.deleteStudent(id);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).body(null); // or ResponseEntity.noContent().build(); http code 204, delete is successful but no content to return.
+    }
+
+    // http://localhost:8081/wisconsin-madison/students/getAllDeletedStudents
+    @GetMapping("/getAllDeletedStudents")
+    public ResponseEntity<List<Student>> getAllDeletedStudents()
+    {
+        List<Student> students = studentService.getAllDeletedStudents();
+        return ResponseEntity.status(HttpStatus.OK).body(students);
+    }
+
+    // http://localhost:8081/wisconsin-madison/students/getAllStudentsIncludingDeleted
+    @GetMapping("/getAllStudentsIncludingDeleted")
+    public ResponseEntity<List<Student>> getAllStudentsIncludingDeleted()
+    {
+        List<Student> students = studentService.getAllStudentsIncludingDeleted();
+        return ResponseEntity.status(HttpStatus.OK).body(students);
+    }
+
+    // http://localhost:8081/wisconsin-madison/students/createStudentUsingDTO
+    @PostMapping("/createStudentUsingDTO")
+    public ResponseEntity<StudentResponseDTO> createStudentUsingDTO(@Valid @RequestBody StudentRequestDTO request)
+    {
+        StudentResponseDTO response = studentService.createStudentUsingDTO(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }

@@ -84,9 +84,21 @@ public class ParentServiceImpl implements ParentService
 
     @Override
     @Transactional
-    public void  deleteParent(Long id)
+    public void deleteParent(Long id)
     {
         if (!parentRepository.existsById(id)) throw new ParentNotFoundException("Parent not found with ID: " + id);
         parentRepository.deleteById(id);
+    }
+
+    @Override
+    public List<Parent> getAllSoftDeletedParents()
+    {
+        return parentRepository.findAllSoftDeletedParents();
+    }
+
+    @Override
+    public List<Parent> getAllSoftDeletedParentsWithoutNativeQuery()
+    {
+        return parentRepository.findByIsDeletedIsTrue();
     }
 }

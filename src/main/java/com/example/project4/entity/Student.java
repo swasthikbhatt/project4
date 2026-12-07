@@ -12,15 +12,66 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import lombok.*;
 import lombok.experimental.Accessors;
-import org.hibernate.annotations.ColumnDefault;
+import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.*;
 import org.hibernate.validator.constraints.Length;
 import org.hibernate.validator.constraints.Range;
 import org.hibernate.validator.constraints.URL;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 
+/* First, understand the requirement
+Your database table is: class_of_2025.students_info, You have two soft-delete columns:
+student_id	student_first_name	is_deleted	deleted_at
+1	        Rahul	            false	    NULL
+2	        Priya	            true	    2026-12-01
+3	        Amit	            false	    NULL
+4	        Sneha	            true	    2026-12-02
+You don't physically delete a student.
+Instead, when you delete a student, your @SQLDelete executes: UPDATE class_of_2025.students_info SET is_deleted = true, deleted_at = now() WHERE student_id = ?;
+
+Now imagine you call: studentRepository.findAll()
+Without a filter, Hibernate can return all four students, including deleted ones.
+But normally, you want only active students.
+This is where @FilterDef and @Filter come into play.
+
+Think of @FilterDef as declaring or defining a filter.
+It tells Hibernate:
+- The filter's name is studentEntitySoftDeleteFilter. This is the unique name of your filter. You will use this exact name when enabling or disabling it:
+- This filter accepts a parameter called isDeleted.
+- The parameter's Java type is Boolean.
+
+Think of @Filter as attaching the filter condition to your entity.
+name = "studentEntitySoftDeleteFilter", This connects the filter to the definition you created using @FilterDef. Both names must match.
+condition = "is_deleted = :isDeleted" It tells Hibernate which SQL condition to apply.
+Let's break it down:
+Part	    Meaning
+is_deleted	Database column in students_info
+=	        SQL equality operator
+:isDeleted	Parameter whose value you supply in Java
+
+Notice the difference:
+- is_deleted is the actual PostgreSQL column name.
+- isDeleted is the Java filter parameter name.
+The colon : tells Hibernate that isDeleted is a parameter.
+
+For example, if you enable the filter with:
+session.enableFilter("studentEntitySoftDeleteFilter").setParameter("isDeleted", false);
+Hibernate applies the condition: is_deleted = false
+
+If you enable it with:
+session.enableFilter("studentEntitySoftDeleteFilter").setParameter("isDeleted", true);
+Hibernate applies:is_deleted = true
+
+applyToLoadByKey = true is a Hibernate-specific setting that tells Hibernate:
+"Apply this filter not only to normal queries like findAll(), but also when loading an entity directly using its primary key."
+ */
+@SQLDelete(sql = "UPDATE class_of_2025.students_info SET is_deleted = true, deleted_at = now() WHERE student_id = ?")
+@FilterDef(name = "studentEntitySoftDeleteFilter", parameters = @ParamDef(name = "isDeleted", type = Boolean.class), applyToLoadByKey = true)
+@Filter(name = "studentEntitySoftDeleteFilter", condition = "is_deleted = :isDeleted")
 @ValidStudentAge // Custom validation annotation to validate the age of the student based on their date of birth. It ensures that the age field is consistent with the calculated age from the date of birth.
 /* POJO(Plain Old Java Object) class representing a Student entity in the database.
    An entity (@Entity) is not a Spring bean at all. Spring doesn't create or manage it; Hibernate/JPA does. That's why you never @Autowired an entity. You create it with new Student() or get it from the repository.
@@ -336,6 +387,15 @@ public class Student extends Auditable implements Serializable
     @JsonAlias({"RESUME_LINK", "ResumeLink"})
     @Column(name = "student_resume_link", length = 2048)
     private String resumeLink;
+
+    @Builder.Default
+    @Column(name = "is_deleted", nullable = false)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Boolean isDeleted = false;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
     /* Order of events for a POST request
        Jackson reads the JSON and sets the fields (admissionDate, expectedGraduationDate, ...).

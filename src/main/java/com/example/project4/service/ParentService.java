@@ -2,6 +2,7 @@ package com.example.project4.service;
 
 import com.example.project4.entity.Parent;
 import org.springframework.data.history.Revisions;
+
 import java.util.List;
 
 public interface ParentService
@@ -13,4 +14,6 @@ public interface ParentService
     Parent updateParentOccupation(Long id, String occupation);
     Parent updateParentOccupationAlongWithOccupationLevel(Long id, String occupationName, Integer occupationLevel);
     void deleteParent(Long id);
+    List<Parent> getAllSoftDeletedParents();
+    List<Parent> getAllSoftDeletedParentsWithoutNativeQuery();
 }

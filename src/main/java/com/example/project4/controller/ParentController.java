@@ -82,9 +82,25 @@ public class ParentController
 
     // http://localhost:8081/wisconsin-madison/parents/deleteParent?id=7
     @DeleteMapping("/deleteParent")
-    public ResponseEntity<Void> deleteParent(@RequestParam Long id)
+    public ResponseEntity<String> deleteParent(@RequestParam Long id)
     {
         parentService.deleteParent(id);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok("Parent deleted successfully"); // If you are not returning anything using 204(NO_CONTENT) not 200(OK).
+    }
+
+    // http://localhost:8081/wisconsin-madison/parents/getAllSoftDeletedParents
+    @GetMapping("/getAllSoftDeletedParents")
+    public ResponseEntity<List<Parent>> getAllSoftDeletedParents()
+    {
+        List<Parent> parents = parentService.getAllSoftDeletedParents();
+        return ResponseEntity.status(HttpStatusCode.valueOf(200)).body(parents);
+    }
+
+    // http://localhost:8081/wisconsin-madison/parents/getAllSoftDeletedParentsWithoutNativeQuery
+    @GetMapping("/getAllSoftDeletedParentsWithoutNativeQuery")
+    public ResponseEntity<List<Parent>> getAllSoftDeletedParentsWithoutNativeQuery()
+    {
+        List<Parent> parents = parentService.getAllSoftDeletedParentsWithoutNativeQuery();
+        return ResponseEntity.status(HttpStatusCode.valueOf(200)).body(parents);
     }
 }

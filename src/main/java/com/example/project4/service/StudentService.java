@@ -1,6 +1,9 @@
 package com.example.project4.service;
 
+import com.example.project4.dto.StudentRequestDTO;
+import com.example.project4.dto.StudentResponseDTO;
 import com.example.project4.entity.Student;
+
 import java.util.List;
 
 public interface StudentService
@@ -12,4 +15,7 @@ public interface StudentService
     Student updateStudent(Long id, Student studentToUpdate);
     Student updateStudentPassword(Long id, String newPassword);
     void deleteStudent(Long id);
+    public List<Student> getAllDeletedStudents();
+    public List<Student> getAllStudentsIncludingDeleted();
+    StudentResponseDTO createStudentUsingDTO(StudentRequestDTO request);
 }
