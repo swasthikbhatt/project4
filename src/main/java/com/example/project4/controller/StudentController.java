@@ -16,8 +16,8 @@ import java.util.List;
 @RequestMapping("/wisconsin-madison/students")
 public class StudentController
 {
-    // Make sure this reference is final, so that no one can modify.
-    public final StudentService studentService;
+    // Make sure this reference is final, so that no one can modify, also make it private.
+    private final StudentService studentService;
 
     @Autowired // Constructor injection of StudentService
     public StudentController(StudentService studentService)
