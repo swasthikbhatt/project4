@@ -12,6 +12,14 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/** @RestController = @Controller + @RequestBody
+ *  @Controller tells MVC that this class will handle http requests.
+ *  @RequestBody will serialize return value directly into HTTP JSON body/ No need to resolve any views.
+ *  client send request -> Apache tomcat -> Filters if configured likes CorsFilter, AuthFilter, LogFilter -> DispatcherServlet -> HandlerMapping create table from scanning beans from IOC container -> HandlerMapping find incoming url with method mapping, if not found return 404 error.
+ *  If correct method found HandlerAdapter will bind PathVariable and RequestParameter from request into methods parameter, and involes the method.
+ *  Then controller will do it's work and return a java object.
+ *  Since we used @RestController, Now HttpMessageConvertor will convert java object into response body, Generally For Json we us Jackson, we call this as serialization.
+ */
 @RestController("restControllerCustomBean")
 @RequestMapping("/wisconsin-madison/students")
 public class StudentController
