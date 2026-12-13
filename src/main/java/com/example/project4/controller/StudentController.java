@@ -3,6 +3,7 @@ package com.example.project4.controller;
 import com.example.project4.dto.StudentRequestDTO;
 import com.example.project4.dto.StudentResponseDTO;
 import com.example.project4.entity.Student;
+import com.example.project4.enums.StudentStatus;
 import com.example.project4.service.StudentService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,8 +44,9 @@ public class StudentController
     }
 
     // http://localhost:8081/wisconsin-madison/students/getStudentByIdUsingPathVariableWay1/1
+    // @PathVariable and @PathVariable(required = true) both are same, as true is by default, no need to mention explicitly.
     @GetMapping("/getStudentByIdUsingPathVariableWay1/{id}")
-    public ResponseEntity<Student> getStudentByIdUsingPathVariableWay1(@PathVariable Long id)
+    public ResponseEntity<Student> getStudentByIdUsingPathVariableWay1(@PathVariable(required = true) Long id)
     {
         Student student = studentService.getStudentById(id);
         return ResponseEntity.status(HttpStatus.OK).body(student); // status line: 200
@@ -147,5 +149,28 @@ public class StudentController
     {
         StudentResponseDTO response = studentService.createStudentUsingDTO(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    // http://localhost:8081/wisconsin-madison/students/recent-students/1
+    @GetMapping({"/recent-students", "/recent-students/{id}"})
+    public ResponseEntity<?> getStudent(@PathVariable(required = false) Long id)
+    {
+        if (id == null)
+        {
+            List<Student> students = studentService.getAllStudents();
+            return ResponseEntity.ok(students);
+        }
+        Student student = studentService.getStudentById(id);
+        return ResponseEntity.ok(student);
+    }
+
+    // http://localhost:8081/wisconsin-madison/students/filter?status=INACTIVE
+    @GetMapping("/filter")
+    public ResponseEntity<List<Student>> filterStudents(@RequestParam(required = false) StudentStatus status)
+    {
+        List<Student> students;
+        if (status == null) students = studentService.getAllStudents();
+        else students = studentService.getStudentsByStatus(status);
+        return ResponseEntity.ok(students);
     }
 }

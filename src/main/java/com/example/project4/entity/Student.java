@@ -4,6 +4,7 @@ import com.example.project4.audit.Auditable;
 import com.example.project4.convertor.GenderConvertor;
 import com.example.project4.enums.Gender;
 import com.example.project4.enums.StudentStatus;
+import com.example.project4.validation.StudentMajorProjectTitleValidation;
 import com.example.project4.validation.ValidStudentAge;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -355,6 +356,7 @@ public class Student extends Auditable implements Serializable
        @Length(min = 3, max = 50)   // Hibernate-specific
        @Size(min = 3, max = 50)     // standard Jakarta
      */
+    @StudentMajorProjectTitleValidation
     @NotBlank(message = "Major project title cannot be blank")
     @Length(min = 3, max = 100, message = "Major project title must be 3-100 characters")
     @JsonProperty(value = "major_project_title")

@@ -3,6 +3,7 @@ package com.example.project4.service.impl;
 import com.example.project4.dto.StudentRequestDTO;
 import com.example.project4.dto.StudentResponseDTO;
 import com.example.project4.entity.Student;
+import com.example.project4.enums.StudentStatus;
 import com.example.project4.exception.StudentNotFoundException;
 import com.example.project4.repository.StudentRepository;
 import com.example.project4.service.StudentService;
@@ -232,5 +233,10 @@ public class StudentServiceImpl implements StudentService
                 savedStudent.getLastName(),
                 savedStudent.getIsDeleted()
         );
+    }
+
+    public List<Student> getStudentsByStatus(StudentStatus status)
+    {
+        return studentRepository.findByStatus(status);
     }
 }
