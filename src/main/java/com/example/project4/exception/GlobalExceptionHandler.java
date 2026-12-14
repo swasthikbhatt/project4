@@ -72,4 +72,20 @@ public class GlobalExceptionHandler
         errors.put("objectErrors", objectErrors);
         return ResponseEntity.badRequest().body(errors);
     }
+
+    // Should you handle RuntimeException? Yes, optionally. This catches unhandled runtime exceptions, such as unexpected NullPointerException or IllegalStateException.
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<?> handleRuntimeException(RuntimeException ex)
+    {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body("Something went wrong");
+    }
+
+    // You can add a final fallback:This catches other unhandled exceptions.
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<?> handleException(Exception ex)
+    {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body("Internal server error");
+    }
 }

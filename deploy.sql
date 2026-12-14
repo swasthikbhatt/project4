@@ -2,15 +2,15 @@
 create database project4;
 
 -- Create schemas for different entities and their audit history
-create schema class_of_2025;
-create schema parents_of_2025;
-create schema parents_audit_history_schema;
+create schema if not exists class_of_2025;
+create schema if not exists parents_of_2025;
+create schema if not exists parents_audit_history_schema;
 
 -- Create a schema for sequences used in the project
-create schema project4_sequences;
+create schema if not exists project4_sequences;
 
 -- Create default schema for all entities that don't have a specific schema defined
-create schema project4_schema;
+create schema if not exists project4_schema;
 
 -- Create default schema for all audit tables that don't have a specific schema defined
 create schema project4_audit_history_schema;

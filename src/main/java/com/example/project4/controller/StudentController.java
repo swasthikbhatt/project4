@@ -4,9 +4,14 @@ import com.example.project4.dto.StudentRequestDTO;
 import com.example.project4.dto.StudentResponseDTO;
 import com.example.project4.entity.Student;
 import com.example.project4.enums.StudentStatus;
+import com.example.project4.service.NotificationService;
+import com.example.project4.service.SharedBeanService;
+import com.example.project4.service.SharedBeanServiceNew;
 import com.example.project4.service.StudentService;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -27,11 +32,42 @@ public class StudentController
 {
     // Make sure this reference is final, so that no one can modify, also make it private.
     private final StudentService studentService;
+    private final NotificationService notificationService;
+
+    @Value("${app.welcome.message}")
+    String welcomeMessage;
+
+    @Autowired(required = false)
+    private SharedBeanService sharedBeanService;        // sharedBeanService can be null in prod and in no-profile runs
+
+    private final ObjectProvider<SharedBeanServiceNew> sharedBeanServiceNew; // sharedBeanServiceNew can be null when profile is not dev & swagger
 
     @Autowired // Constructor injection of StudentService
-    public StudentController(StudentService studentService)
+    public StudentController(StudentService studentService, NotificationService notificationService,  ObjectProvider<SharedBeanServiceNew> sharedBeanServiceNew)
     {
         this.studentService = studentService;
+        this.notificationService = notificationService;
+        this.sharedBeanServiceNew = sharedBeanServiceNew;
+    }
+
+    // http://localhost:8081/wisconsin-madison/students/notify
+    @GetMapping("/notify")
+    public String notifyUser()
+    {
+        System.out.println(welcomeMessage);
+        notificationService.send("Welcome to the student portal...");
+        return "done";
+    }
+
+    // http://localhost:8081/wisconsin-madison/students/shared
+    @GetMapping("/shared")
+    public String shared()
+    {
+        SharedBeanServiceNew b = sharedBeanServiceNew.getIfAvailable();   // null if the bean is absent
+
+        String first  = (sharedBeanService != null) ? sharedBeanService.info() : "SharedBeanService not available";
+        String second = (b != null) ? b.info() : "SharedBeanServiceNew not available";
+        return first + " | " + second;
     }
 
     // http://localhost:8081/wisconsin-madison/students/createStudent
