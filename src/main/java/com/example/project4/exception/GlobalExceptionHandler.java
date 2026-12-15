@@ -9,7 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@RestControllerAdvice
+@RestControllerAdvice // Internally it will use @ResponseBody so always return ResponseEntity if u write return "not found" it will try to find a view/html file named not found.html so it will give error view not found, so for views use @ControllerAdvice.
 public class GlobalExceptionHandler
 {
     @ExceptionHandler(StudentNotFoundException.class) // This tells Spring: When a StudentNotFoundException occurs, execute this method.
