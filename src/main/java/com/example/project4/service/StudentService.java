@@ -1,5 +1,6 @@
 package com.example.project4.service;
 
+import com.example.project4.aspect.LegacyProject;
 import com.example.project4.dto.StudentRequestDTO;
 import com.example.project4.dto.StudentResponseDTO;
 import com.example.project4.entity.Student;
@@ -20,4 +21,5 @@ public interface StudentService
     public List<Student> getAllStudentsIncludingDeleted();
     StudentResponseDTO createStudentUsingDTO(StudentRequestDTO request);
     List<Student> getStudentsByStatus(StudentStatus status);
+    LegacyProject legacyProjectInfo(LegacyProject legacyProject);
 }

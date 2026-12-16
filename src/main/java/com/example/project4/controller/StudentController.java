@@ -1,5 +1,6 @@
 package com.example.project4.controller;
 
+import com.example.project4.aspect.LegacyProject;
 import com.example.project4.dto.StudentRequestDTO;
 import com.example.project4.dto.StudentResponseDTO;
 import com.example.project4.entity.Student;
@@ -208,5 +209,12 @@ public class StudentController
         if (status == null) students = studentService.getAllStudents();
         else students = studentService.getStudentsByStatus(status);
         return ResponseEntity.ok(students);
+    }
+
+    // http://localhost:8081/wisconsin-madison/students/legacyProjectInfo
+    @GetMapping("/legacyProjectInfo")
+    public ResponseEntity<LegacyProject> legacyProjectInfo()
+    {
+        return ResponseEntity.status(200).body(studentService.legacyProjectInfo(new LegacyProject()));
     }
 }

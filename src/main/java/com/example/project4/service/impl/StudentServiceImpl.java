@@ -1,5 +1,7 @@
 package com.example.project4.service.impl;
 
+import com.example.project4.aspect.LegacyProject;
+import com.example.project4.aspect.RetryOperation;
 import com.example.project4.dto.StudentRequestDTO;
 import com.example.project4.dto.StudentResponseDTO;
 import com.example.project4.entity.Student;
@@ -37,6 +39,8 @@ public class StudentServiceImpl implements StudentService
         return studentRepository.save(student);
     }
 
+    // means that this method can be attempted up to three times if it fails with a retryable exception.
+    @RetryOperation(maxAttempts = 3)
     @Override
     @Transactional(readOnly = true)
     public Student getStudentById(Long id)
@@ -238,5 +242,12 @@ public class StudentServiceImpl implements StudentService
     public List<Student> getStudentsByStatus(StudentStatus status)
     {
         return studentRepository.findByStatus(status);
+    }
+
+    public LegacyProject legacyProjectInfo(LegacyProject legacyProject)
+    {
+        legacyProject.setName("Spec Utility");
+        legacyProject.setExpired_year(2025);
+        return legacyProject;
     }
 }
