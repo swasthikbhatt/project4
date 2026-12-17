@@ -23,6 +23,8 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 
 /* First, understand the requirement
 Your database table is: class_of_2025.students_info, You have two soft-delete columns:
@@ -399,6 +401,118 @@ public class Student extends Auditable implements Serializable
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    /* All fields of Coordinates will get added to Student entity i.e all fields of Coordinates will added as columns to students_info table.
+       Home location: columns are latitude, longitude, altitude, accuracy_meters. */
+    @Embedded
+    private Coordinates homeCoordinates;
+
+    // School location: same embeddable, so the columns are renamed
+    @Embedded
+    @AttributeOverrides({@AttributeOverride(name = "latitudeValue", column = @Column(name = "school_latitude", precision = 10, scale = 7)),
+                         @AttributeOverride(name = "longitudeValue", column = @Column(name = "school_longitude", precision = 10, scale = 7)),
+                         @AttributeOverride(name = "altitudeValue", column = @Column(name = "school_altitude")),
+                         @AttributeOverride(name = "accuracyMetersValue", column = @Column(name = "school_accuracy_meters"))})
+    private Coordinates schoolCoordinates;
+
+    /* @ElementCollection Tells Hibernate that addresses holds value objects (Address), not separate entities.
+       Each address has no @Id, so it isn't tracked on its own. It is stored only as part of its student. If the student is deleted, its addresses go with it. It only exists as part of its student.
+
+       The idea is that Hibernate postpones loading the addresses until you ask for them, and it can only fetch them while the database session is still open.
+       When you load a student: Student s = repo.findById(1L); Hibernate runs a query for the students_info row only. It does not run a query for student_address. Instead, s.getAddresses() returns an empty placeholder.
+       The real query runs the first time you touch the collection: s.getAddresses().size();   // now Hibernate runs: SELECT * FROM student_address WHERE stu
+       What Hibernate puts in the field: When it loads a Student and sees that addresses is lazy, it doesn't fetch the rows. It replaces the collection with a proxy, called a PersistentSet (for a Set; PersistentBag for a List). This is a Hibernate class that wraps a normal HashSet, and it knows which student it belongs to and that it hasn't been loaded yet.
+       s.getAddresses()  →  PersistentSet { initialized: false, owner: Student#1 }
+       So the placeholder is not empty in the sense of "no addresses". It's "not loaded yet". The database still has the rows.
+       When the real data is fetched
+       Any operation that needs the contents triggers the load:
+       s.getAddresses().size();     // loads
+       s.getAddresses().iterator(); // loads
+       for (Address a : s.getAddresses()) { ... }  // loads
+       Calling getAddresses() alone does not load it. Only using the elements does.
+
+       @CollectionTable(name = "student_address", ...)
+       Names the separate table where those address rows are stored.
+
+       Where the error comes from
+       That second query needs an open session, which is tied to a transaction. Once the transaction ends, the session is closed.
+
+       @Service
+       public class StudentService
+       {
+           @Transactional(readOnly = true)
+           public Student get(Long id)
+           {
+               return repo.findById(id);      // transaction ends when this method returns
+           }
+       }
+
+       // somewhere else, e.g. a main method or test:
+       Student s = service.get(1L);
+       s.getAddresses().size();               // LazyInitializationException: session is closed
+
+       Three ways to fix it
+       1. Access the collection inside the transaction
+       @Transactional(readOnly = true)
+       public Student get(Long id)
+       {
+            Student s = repo.findById(id);
+            s.getAddresses().size();           // force loading while the session is open
+            return s;
+       }
+
+       2. Fetch it in the same query with JOIN FETCH
+       @Query("SELECT s FROM Student s LEFT JOIN FETCH s.addresses WHERE s.id = :id")
+       Student findWithAddresses(@Param("id") Long id);
+       One SQL query loads the student and the addresses together. This is usually the cleanest choice.
+
+       3. Return a DTO instead of the entity
+       Copy the data into a plain object inside the transaction, and return that. The entity never leaves the service, so there is nothing lazy to fail later.
+     */
+
+
+       /* joinColumns = @JoinColumn(name = "student_id")
+       Creates the column in student_address that points back to the student. This is the foreign key.
+       student_address links each address row to its student through the student_id foreign key: students_info.id  ←──  student_address.student_id
+
+       uniqueConstraints = @UniqueConstraint(columnNames = {"student_id", "house_no", "pin_code"})
+       Adds a database rule: the combination of student, house number and pin code must be unique. So one student can't have two addresses with the same house number and pin code. This is not a primary key.
+       The rule is added to the child table, student_address, not to students_info.
+
+       private Set<Address> addresses = new HashSet<>();
+       Uses a Set, so there are no duplicate elements in Java. It is initialized so it's never null, which avoids a NullPointerException when you call addresses.add(...).
+
+       Rule of thumb
+       Use @ElementCollection when the children are just data that belongs to the parent and has no life of its own.
+       Use @OneToMany when the children need to be managed, queried or referenced independently.
+        +---------------------------+-------------------------------------+-----------------------------------------------+
+        | Aspect                    | @ElementCollection                  | @OneToMany                                    |
+        +---------------------------+-------------------------------------+-----------------------------------------------+
+        | Child class               | @Embeddable                         | @Entity                                       |
+        +---------------------------+-------------------------------------+-----------------------------------------------+
+        | Child has @Id             | No                                  | Yes                                           |
+        +---------------------------+-------------------------------------+-----------------------------------------------+
+        | Child table               | student_address, no PK by default   | address, has its own PK                       |
+        +---------------------------+-------------------------------------+-----------------------------------------------+
+        | Foreign key               | In the collection table             | In the child table, via @ManyToOne            |
+        +---------------------------+-------------------------------------+-----------------------------------------------+
+        | Child has own repository  | No                                  | Yes                                           |
+        +---------------------------+-------------------------------------+-----------------------------------------------+
+        | Update one child          | Rewrites the collection             | Updates one row                               |
+        +---------------------------+-------------------------------------+-----------------------------------------------+
+        | Child shared with others  | No                                  | Yes                                           |
+        +---------------------------+-------------------------------------+-----------------------------------------------+
+        | Typical use               | Addresses, phone numbers, tags      | Orders, courses, comments                     |
+        +---------------------------+-------------------------------------+-----------------------------------------------+
+     */
+    @ElementCollection // @ElementCollection(fetch = FetchType.LAZY) explicit, optional, it's the default
+    @CollectionTable(name = "student_address",
+                     joinColumns = @JoinColumn(name = "student_id"),
+                     uniqueConstraints = @UniqueConstraint(columnNames = {"student_id", "house_no", "pin_code"}))
+    @Builder.Default // Lombok's @Builder ignores field initializers unless this is present, so Student.builder().build() would set addresses to null.  Student s = Student.builder().name("Asha").build(); s.getAddresses(); is null, not an empty HashSet
+    @ToString.Exclude // stops toString() from loading the lazy collection
+    @EqualsAndHashCode.Exclude // equals() and hashCode() read the fields too, which has the same loading problem. A collection that changes also makes the object's hash code unstable, which breaks it inside hash-based sets and maps.
+    private Set<Address> addresses = new HashSet<>();
+
     /* Order of events for a POST request
        Jackson reads the JSON and sets the fields (admissionDate, expectedGraduationDate, ...).
        @Valid triggers the validator.
@@ -459,9 +573,40 @@ public class Student extends Auditable implements Serializable
   "cultural_activities_status": "INACTIVE",
   "school_fees": 45000.00,
   "consent_for_blood_donation": true,
-  "major_project_title": "Student Management System",
+  "major_project_title": "MCQ Website",
   "rating_from_teachers": 5,
   "portfolio_link": "https://example.com/swasthik",
-  "resume_link": "https://example.com/swasthik-resume.pdf"
+  "resume_link": "https://example.com/swasthik-resume.pdf",
+  "homeCoordinates":
+  {
+    "latitude": 12.9716,
+    "longitude": 77.5946,
+    "altitude": 920.0,
+    "accuracy_meters": 5.0
+  },
+  "schoolCoordinates":
+  {
+    "latitude": 12.9352,
+    "longitude": 77.6245,
+    "altitude": 910.0,
+    "accuracy_meters": 8.0
+  },
+  "addresses":
+  [
+    {
+      "houseNo": "12",
+      "street": "MG Road",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pinCode": "560001"
+    },
+    {
+      "houseNo": "45",
+      "street": "5th Cross",
+      "city": "Mysuru",
+      "state": "Karnataka",
+      "pinCode": "570001"
+    }
+  ]
 }
 */

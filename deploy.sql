@@ -17,6 +17,8 @@ create schema project4_audit_history_schema;
 
 -- Query all tables
 select * from class_of_2025.students_info;
+-- Address table
+select * from project4_schema.student_address;
 select * from parents_of_2025.parents_info;
 
 -- Query all audit tables
